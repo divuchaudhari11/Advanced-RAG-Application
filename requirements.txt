@@ -6,4 +6,5 @@ langchain-text-splitters
 faiss-cpu
 pypdf
 python-dotenv
-google-genai
+google-genaisupabase
+supabase

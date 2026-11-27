@@ -3,5 +3,6 @@ venv/
 .env
 __pycache__/
 *.pyc
+*.pyo
 app_backup.py
 data/uploaded_pdfs/

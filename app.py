@@ -7,7 +7,12 @@ from src.text_splitter import split_documents
 from src.vector_store import create_vector_store, rebuild_vector_store
 from src.rag_pipeline import get_rag_answer
 
-
+from src.supabase_storage import (
+    upload_pdf,
+    list_pdfs,
+    download_pdf,
+    delete_pdf
+)
 # ---------------- PAGE CONFIG ----------------
 
 st.set_page_config(
@@ -24,7 +29,8 @@ defaults = {
     "chat_history": [],
     "processed_files": [],
     "all_documents": [],
-    "theme": "dark"
+    "theme": "dark",
+    "documents_loaded": False
 }
 
 for key, value in defaults.items():
@@ -95,6 +101,57 @@ def apply_theme():
 
 
 apply_theme()
+# ---------------- LOAD SAVED PDFs ----------------
+
+if not st.session_state.documents_loaded:
+
+    try:
+
+        with st.spinner("Loading saved documents..."):
+
+            saved_files = list_pdfs()
+
+            for saved_file in saved_files:
+
+                file_name = saved_file["name"]
+
+                if file_name in st.session_state.processed_files:
+                    continue
+
+                file_bytes = download_pdf(file_name)
+
+                os.makedirs("data/uploaded_pdfs", exist_ok=True)
+
+                file_path = os.path.join(
+                    "data",
+                    "uploaded_pdfs",
+                    file_name
+                )
+
+                with open(file_path, "wb") as file:
+                    file.write(file_bytes)
+
+                documents = load_pdf(file_path)
+
+                if documents:
+
+                    st.session_state.all_documents.extend(documents)
+
+                    st.session_state.processed_files.append(file_name)
+
+            if st.session_state.all_documents:
+
+                chunks = split_documents(
+                    st.session_state.all_documents
+                )
+
+                st.session_state.vector_store = create_vector_store(chunks)
+
+            st.session_state.documents_loaded = True
+
+    except Exception as e:
+
+        st.error(f"Error loading saved PDFs: {e}")
 
 
 # ---------------- SIDEBAR ----------------
@@ -137,6 +194,7 @@ with st.sidebar:
                 f"Remove {file_name}",
                 key=f"remove_{file_name}"
             ):
+                delete_pdf(file_name)
 
                 st.session_state.processed_files.remove(file_name)
 
@@ -227,6 +285,7 @@ if st.button("⚡ Process PDFs", use_container_width=True):
 
                     with open(file_path, "wb") as file:
                         file.write(uploaded_file.getbuffer())
+                    upload_pdf(file_name, uploaded_file.getvalue())
 
                     documents = load_pdf(file_path)
 
